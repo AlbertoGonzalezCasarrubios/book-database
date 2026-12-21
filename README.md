@@ -2,7 +2,9 @@
 
 **App:** https://albertogonzalezcasarrubios.github.io/book-database/ (ábrela con el QR de configuración; sin él pide escanearlo)
 
-Herramienta web para el móvil, instalable como app (PWA), con la que hasta 3 personas a la vez inventarían libros y objetos por cajas al vaciar una casa. Cada elemento acaba como una fila en una Google Sheet privada.
+Herramienta web para el móvil con la que varias personas a la vez (pensada para unas 5) inventarían libros y objetos por cajas al vaciar una casa. Cada elemento acaba como una fila en una Google Sheet privada.
+
+Se usa **directamente en el navegador** del móvil (Chrome o Safari), sin instalar nada. Si se prefiere, también se puede añadir a la pantalla de inicio como una app (PWA).
 
 - **Libros con código de barras**: se escanea el ISBN y los datos salen de Google Books u Open Library.
 - **Libros sin código de barras**: se hace una foto de la portadilla o de la página de créditos. La foto pasa primero por OCR y, si hace falta, por la IA de Gemini.
@@ -139,18 +141,23 @@ python3 tools/make_qr.py \
    - **Trátalo como una contraseña**: no lo subas al repo (`.gitignore` ya ignora `qr-config*.png`) ni lo publiques.
    - Con `--print-link` también imprime el enlace, por si prefieres mandarlo por un canal privado.
 
-### 9. Instalar en el móvil
+### 9. Usar en el móvil (en el navegador o instalada)
 
-**Android (Chrome)**:
-1. Escanea el QR con la cámara y abre el enlace.
-2. La página guarda la configuración y la borra de la barra de direcciones.
-3. Menú ⋮ → **Instalar app** (o *Añadir a pantalla de inicio*).
+**En el navegador, sin instalar** (Android o iPhone):
+1. Escanea el QR con la cámara del móvil y abre el enlace en Chrome o Safari.
+2. La página guarda la configuración y la borra de la barra de direcciones. Ya se puede usar.
+3. Las siguientes veces basta con abrir https://albertogonzalezcasarrubios.github.io/book-database/ (por ejemplo, desde un marcador): la configuración se recuerda en ese navegador.
 
-**iPhone (Safari)**:
-1. Escanea el QR con la cámara → se abre en Safari.
-2. Compartir → **Añadir a pantalla de inicio**.
-3. Abre la app desde el icono. En iOS la app instalada **no comparte almacenamiento con Safari**, así que pedirá la configuración otra vez.
-4. Pulsa **Escanear QR de configuración** y escanea el mismo QR desde dentro de la app.
+También se puede mandar el enlace de configuración (`--print-link`) por un canal privado: tocarlo equivale a escanear el QR.
+
+**Opcional: instalarla como app**
+
+*Android (Chrome)*: con la página abierta, menú ⋮ → **Instalar app** (o *Añadir a pantalla de inicio*). La app instalada comparte los datos con Chrome.
+
+*iPhone (Safari)*:
+1. Con la página abierta, Compartir → **Añadir a pantalla de inicio**.
+2. Abre la app desde el icono. En iOS la app instalada **no comparte almacenamiento con Safari**, así que pedirá la configuración otra vez.
+3. Pulsa **Escanear QR de configuración** y escanea el mismo QR desde dentro de la app.
 
 La primera vez, la app pide la **caja activa** y el **nombre** de la persona. Los dos se recuerdan en ese móvil.
 
@@ -305,12 +312,14 @@ Las URL de búsqueda de esas webs pueden cambiar. Si un enlace deja de funcionar
   - La documentación de v3 documenta `ocrLanguage`, pero no describe de forma explícita la conversión por tipo MIME. Es el mecanismo habitual, aunque no está garantizado. Si un día falla («Falló el OCR de Drive»), pon `CASCADE = gemini`.
   - Tarda entre 5 y 15 s por foto.
 - **Cobertura de las bases de datos.** Google Books y Open Library conocen mal muchos libros españoles antiguos o de tirada pequeña. Por eso un ISBN válido puede dar «no encontrado»: la app guarda el ISBN y deja rellenar el resto.
-- **Cuotas de Apps Script** (cuenta gratuita): unas 20 000 llamadas a URL externas al día, 6 minutos por ejecución y 30 ejecuciones simultáneas. Con 3 personas y concurrencia 2 son como mucho 6 a la vez.
+- **Número de móviles.** El código no limita cuántos móviles se conectan. Con 5 personas y concurrencia 2 por móvil hay como mucho 10 peticiones a la vez. Las escrituras en la hoja van de una en una (cada una tarda menos de un segundo), así que no se pisan. El límite real es la **cuota gratuita de Gemini**, que comparten todos los móviles: con más gente se agota antes.
+- **Cuotas de Apps Script** (cuenta gratuita): unas 20 000 llamadas a URL externas al día, 6 minutos por ejecución y 30 ejecuciones simultáneas.
 - **Permiso `drive.file`.** El script solo puede tocar archivos de Drive que él mismo crea. Por eso crea su propia carpeta de fotos. Si pones en `PHOTOS_FOLDER_ID` una carpeta creada a mano, la subida fallará (la fila se guarda igualmente, sin foto).
 - **iOS.**
   - No tiene `BarcodeDetector`, así que se usa zxing-wasm. La primera vez se descarga cerca de 1 MB; después queda en caché.
   - La linterna solo se puede controlar en Android.
   - La app instalada tiene su propio almacenamiento (ver el paso 9).
+  - Si se usa en Safari sin instalar, Safari puede borrar los datos de una web que lleva unos 7 días sin abrirse. Con uso diario no pasa. Si pasara, se pierde lo que estuviera sin enviar y hay que volver a escanear el QR.
 - **Almacenamiento local.**
   - La cola vive en IndexedDB del móvil. Si alguien borra los datos del navegador con elementos sin enviar, se pierden.
   - La app pide almacenamiento persistente, pero el sistema puede negarlo.

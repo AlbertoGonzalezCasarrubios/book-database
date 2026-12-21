@@ -6,7 +6,7 @@ Este documento explica cómo está construido el inventario y por qué. La insta
 
 ```mermaid
 flowchart LR
-  subgraph Movil["Móvil (hasta 3 a la vez)"]
+  subgraph Movil["Móviles (unos 5 a la vez)"]
     UI["PWA estática<br/>index.html · app.js · core.js"]
     IDB[("IndexedDB<br/>cola")]
     LS[("localStorage<br/>config · caja · nombre")]
@@ -42,7 +42,7 @@ flowchart LR
 | **Drive** | Fotos (opcional) y archivos temporales del OCR (se borran) | — |
 | **Script Properties** | Secretos y ajustes | — |
 
-No hay servidores de pago: el alojamiento estático es gratuito y Apps Script se ejecuta en la cuenta del organizador.
+No hay servidores de pago ni límite fijo de móviles: el alojamiento estático es gratuito y Apps Script se ejecuta en la cuenta del organizador.
 
 ## Archivos
 
