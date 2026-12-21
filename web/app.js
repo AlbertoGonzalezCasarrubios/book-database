@@ -10,7 +10,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '1.1.0';
+  const APP_VERSION = '1.2.0';
   const CONCURRENCY = 2;
   const MAX_SIDE = 1280;
   const JPEG_QUALITY = 0.8;
@@ -1209,19 +1209,35 @@
     pump();
   }
 
+  /**
+   * Service worker. Cuando se publica una versión nueva, el nuevo SW se activa solo
+   * (skipWaiting) y toma el control: entonces se recarga la página para usar ya los
+   * archivos nuevos. Si hay algo abierto (revisión, escáner…), no se interrumpe: se
+   * muestra un aviso con un botón para actualizar.
+   */
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloading) return;   // primera instalación: nada que recargar
+      const busy = [...document.querySelectorAll('dialog')].some((d) => d.open);
+      if (!busy) { reloading = true; location.reload(); return; }
+      showUpdateBanner();
+    });
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
-      reg.addEventListener('updatefound', () => {
-        const nw = reg.installing;
-        if (!nw) return;
-        nw.addEventListener('statechange', () => {
-          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-            toast('Hay una versión nueva: se aplicará al volver a abrir la app', 5000);
-          }
-        });
+      // Al volver a la app (p. ej. desde otra app del móvil), comprobar si hay versión nueva.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reg.update().catch(() => {});
       });
     }).catch(() => { /* sin SW la app funciona igual con red */ });
+  }
+
+  function showUpdateBanner() {
+    const b = $('#banner');
+    b.replaceChildren('Hay una versión nueva de la app. ',
+      h('button', { type: 'button', class: 'small primary', onclick: () => location.reload() }, 'Actualizar ahora'));
+    b.hidden = false;
   }
 
   function bind() {

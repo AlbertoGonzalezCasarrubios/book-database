@@ -24,7 +24,10 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' → descarga del servidor, sin usar la caché HTTP del navegador
+  // (GitHub Pages permite reutilizar copias de hasta 10 minutos y se guardaría la versión anterior).
+  const fresh = SHELL.map((u) => new Request(u, { cache: 'reload' }));
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(fresh)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -45,10 +48,11 @@ self.addEventListener('fetch', (event) => {
   // Se ignora el fragmento (#u=..&t=..), que nunca llega al servidor.
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req).catch(() => caches.match('index.html').then((r) => r || caches.match('./')))
+      fetch(req.url, { cache: 'no-cache' })
+        .catch(() => caches.open(CACHE).then((c) => c.match('index.html').then((r) => r || c.match('./'))))
     );
     return;
   }
-  // Resto de la carcasa: caché primero.
-  event.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
+  // Resto de la carcasa: caché primero, pero solo de la caché de ESTA versión.
+  event.respondWith(caches.open(CACHE).then((c) => c.match(req)).then((hit) => hit || fetch(req)));
 });

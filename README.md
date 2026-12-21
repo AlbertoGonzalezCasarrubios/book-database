@@ -354,7 +354,7 @@ Las URL de búsqueda de esas webs pueden cambiar. Si un enlace deja de funcionar
 - **El token** se guarda en el `localStorage` del móvil. Quien tenga el móvil desbloqueado puede usar la app. Para cortarlo, [rota el token](#rotar-el-token).
 - **Aplicación web pública.** La URL `/exec` es accesible para cualquiera, pero sin el token solo responde `UNAUTHORIZED`. El token tiene unos 256 bits de entropía, así que adivinarlo por fuerza bruta no es viable.
 - **Precisión de la IA.** Gemini está instruido para devolver solo lo que se lee y poner `null` en lo que no se ve. Aun así puede equivocarse: por eso **siempre** se revisa antes de guardar, salvo que actives el guardado automático, que solo se aplica a los ISBN escaneados.
-- **Actualizaciones de la web.** Los cambios en `web/` llegan a los móviles al volver a abrir la app, no en caliente.
+- **Actualizaciones de la web.** Al abrir o volver a la app, esta comprueba si hay versión nueva y se recarga sola (si hay algo a medias, muestra «Actualizar ahora»). La versión instalada se ve en *Avanzado → Conexión* («App 1.2.0»).
 
 ---
 

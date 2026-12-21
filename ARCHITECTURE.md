@@ -230,7 +230,7 @@ Riesgo aceptado: quien tenga un móvil configurado y desbloqueado puede añadir 
 | Autores en orden natural | «Apellido, Nombre» | La inversión automática falla con apellidos compuestos y empeora las búsquedas. |
 | Clave de Google Books | Peticiones anónimas | Desde Apps Script las anónimas reciben 429 con frecuencia. |
 | `Normalize.gs` separado | Todo en `Code.gs` | Se puede probar en Node sin simular Apps Script. |
-| Service worker mínimo | Sin service worker | La app abre sin red, en coherencia con la cola resistente. |
+| Service worker mínimo | Sin service worker | La app abre sin red, en coherencia con la cola resistente. Cada versión tiene su caché (marcada con el commit) y se descarga con `cache: 'reload'`, porque GitHub Pages permite al navegador reutilizar copias de hasta 10 minutos. Al activarse una versión nueva, la app se recarga sola si no hay nada abierto; si lo hay, muestra «Actualizar ahora». |
 | Exportar el OCR por la API de Drive | `DocumentApp` | Evita pedir el permiso de Documentos; `drive.file` basta. |
 | GitHub Pages con Actions | Netlify o Cloudflare | El repo ya es público en GitHub: HTTPS y despliegue sin otra cuenta. Las otras quedan documentadas. |
 | `responseJsonSchema` con respaldo a `responseSchema` | Solo uno | La documentación actual usa JSON Schema; el respaldo cubre modelos que no lo acepten. |
