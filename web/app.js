@@ -10,7 +10,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '1.2.0';
+  const APP_VERSION = '1.3.0';
   const CONCURRENCY = 2;
   const MAX_SIDE = 1280;
   const JPEG_QUALITY = 0.8;
@@ -535,7 +535,8 @@
 
   const scanner = {
     stream: null, active: false, mode: 'isbn', detect: null, multi: false, pendingId: null,
-    last: '', lastCount: 0, accepted: new Map(), torchOn: false, notIsbnShown: 0
+    last: '', lastCount: 0, accepted: new Map(), torchOn: false, notIsbnShown: 0,
+    multiCount: 0, multiCards: new Map(), flashTimer: null
   };
 
   function scanHint() {
@@ -557,6 +558,8 @@
     scanner.multi = mode === 'isbn' && !!store.get(LS.scanMulti, false);
     scanner.accepted.clear();
     scanner.pendingId = null;
+    scanner.multiCount = 0;
+    scanner.multiCards.clear();
     $('#scanner-last').replaceChildren();
     $('#btn-scanner-type').hidden = mode !== 'isbn';
     renderScanMode();
@@ -637,7 +640,11 @@
     if (scanner.active) setHint(scanHint());
   }
 
-  function setHint(text) { $('#scanner-hint').textContent = text; }
+  function setHint(text, ok) {
+    const el = $('#scanner-hint');
+    el.textContent = text;
+    el.classList.toggle('ok', !!ok);
+  }
 
   async function scanLoop() {
     if (!scanner.active) return;
@@ -691,11 +698,41 @@
       addIsbnItem(isbn).then((item) => { scanner.pendingId = item.id; afterItemRun(item); });
       return;
     }
-    addIsbnItem(isbn);
-    setHint('Añadido ' + isbn + '. Siguiente libro…');
+    // Modo varios: destello verde, contador y una tarjeta por libro que se completa con el título.
+    scanner.multiCount++;
+    setHint('✓ Añadido · ' + scanner.multiCount + ' en esta tanda', true);
+    const sc = $('.scanner');
+    sc.classList.remove('flash');
+    void sc.offsetWidth;   // reinicia la animación aunque se escaneen dos seguidos
+    sc.classList.add('flash');
+    clearTimeout(scanner.flashTimer);
+    scanner.flashTimer = setTimeout(() => sc.classList.remove('flash'), 900);
+
+    const title = h('strong', { class: 'sl-title' }, 'ISBN ' + isbn);
+    const status = h('span', { class: 'sl-status' }, 'Buscando datos…');
+    const card = h('li', null, h('span', { class: 'sl-check', 'aria-hidden': 'true' }, '✓'),
+      h('span', { class: 'sl-body' }, title, status));
     const list = $('#scanner-last');
-    list.prepend(h('li', null, '✓ ' + isbn));
+    list.prepend(card);
     while (list.children.length > 3) list.lastChild.remove();
+    addIsbnItem(isbn).then((item) => {
+      scanner.multiCards.set(item.id, { card, title, status });
+      updateMultiCard(item);
+    });
+  }
+
+  /** Completa la tarjeta del modo varios con el título y el estado del elemento. */
+  function updateMultiCard(item) {
+    const c = scanner.multiCards.get(item.id);
+    if (!c) return;
+    if (item.draft && item.draft.titulo) c.title.textContent = item.draft.titulo;
+    let text = null;
+    if (item.status === 'review') text = 'En la cola para revisar';
+    else if (item.status === 'queued' || item.status === 'saving') text = 'Guardando…';
+    else if (item.status === 'saved') text = 'Guardado';
+    else if (item.waiting) text = 'Sin conexión: queda en la cola';
+    if (text) c.status.textContent = text;
+    if (item.status === 'review' || item.status === 'saved') scanner.multiCards.delete(item.id);
   }
 
   /**
@@ -703,6 +740,7 @@
    * abre la revisión, confirma el guardado automático o avisa de que queda en la cola.
    */
   function afterItemRun(item) {
+    if (scanner.multiCards.size) updateMultiCard(item);
     if (!scanner.pendingId || scanner.pendingId !== item.id || !$('#dlg-scanner').open) return;
     if (item.status === 'review') {
       closeScanner();
@@ -1234,10 +1272,11 @@
   }
 
   function showUpdateBanner() {
-    const b = $('#banner');
-    b.replaceChildren('Hay una versión nueva de la app. ',
-      h('button', { type: 'button', class: 'small primary', onclick: () => location.reload() }, 'Actualizar ahora'));
-    b.hidden = false;
+    const bar = $('#update-bar');
+    if (!bar.hidden) return;
+    bar.hidden = false;
+    $('#btn-update-now').onclick = () => { $('#btn-update-now').disabled = true; location.reload(); };
+    $('#btn-update-later').onclick = () => { bar.hidden = true; };
   }
 
   function bind() {

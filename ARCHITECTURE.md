@@ -32,7 +32,22 @@ flowchart LR
   GAS --> OL
   GAS --> GEM
   HOST["GitHub Pages<br/>(o Netlify / Cloudflare)"] -- "HTTPS" --> UI
+
+  classDef cliente fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:1.5px
+  classDef google fill:#dcfce7,stroke:#15803d,color:#14532d,stroke-width:1.5px
+  classDef secreto fill:#fef3c7,stroke:#b45309,color:#78350f,stroke-width:1.5px
+  classDef externa fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:1.5px
+  classDef host fill:#f3f4f6,stroke:#4b5563,color:#1f2937,stroke-width:1.5px
+  class UI,IDB,LS,SW cliente
+  class GAS,SHEET,DRIVE google
+  class PROPS secreto
+  class GB,OL,GEM externa
+  class HOST host
+  style Movil fill:#eff6ff,stroke:#93c5fd,color:#1e3a8a
+  style Google fill:#f0fdf4,stroke:#86efac,color:#14532d
 ```
+
+Leyenda: azul = móvil · verde = cuenta de Google · ámbar = secretos (solo en el servidor) · naranja = APIs externas · gris = alojamiento estático.
 
 | Componente | Responsabilidad | Qué NO hace |
 |---|---|---|
@@ -139,7 +154,26 @@ flowchart TD
   D2 --> R
   B -- "Objeto / Manual" --> R
   R -- OK --> S[save]
+
+  classDef inicio fill:#f3f4f6,stroke:#4b5563,color:#1f2937
+  classDef decision fill:#ffffff,stroke:#6b7280,color:#111827,stroke-dasharray:4 3
+  classDef isbn fill:#dcfce7,stroke:#15803d,color:#14532d
+  classDef ocr fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
+  classDef ia fill:#ede9fe,stroke:#6d28d9,color:#4c1d95
+  classDef revision fill:#fef9c3,stroke:#a16207,color:#713f12,stroke-width:2px
+  classDef error fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+  classDef fin fill:#15803d,stroke:#14532d,color:#ffffff,stroke-width:2px
+  class A,E inicio
+  class B,F,H,J,L decision
+  class C,D,D2 isbn
+  class G,I ocr
+  class K,M ia
+  class R revision
+  class N error
+  class S fin
 ```
+
+Leyenda: verde = vía ISBN · azul = OCR · morado = Gemini · amarillo = revisión humana · rojo = límite de cuota.
 
 - Si ningún nivel es fiable pero el OCR dio candidatos flojos, se devuelven (hasta 3) con `warning: 'LOW_CONFIDENCE'` para que la persona elija.
 - **Reintentar con IA** vuelve a llamar a `identifyPhoto` con `mode: 'gemini'`, saltándose el OCR.
@@ -170,7 +204,20 @@ stateDiagram-v2
   saving --> queued: red / BUSY → espera
   saving --> review: error no transitorio (se muestra)
   saved --> undone: Deshacer
+
+  classDef espera fill:#f3f4f6,stroke:#4b5563,color:#1f2937
+  classDef trabajando fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
+  classDef revision fill:#fef9c3,stroke:#a16207,color:#713f12
+  classDef hecho fill:#dcfce7,stroke:#15803d,color:#14532d
+  classDef deshecho fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+  class pending, queued espera
+  class processing, saving trabajando
+  class review revision
+  class saved hecho
+  class undone deshecho
 ```
+
+Leyenda: gris = en cola · azul = en curso · amarillo = espera a una persona · verde = guardado · rojo = deshecho.
 
 - **Concurrencia 2**: hay un único planificador (`pump`) para identificar y guardar. Lo ya confirmado (guardar) tiene prioridad.
 - **Reintentos**:
