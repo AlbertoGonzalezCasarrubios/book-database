@@ -568,6 +568,7 @@
   async function startCamera() {
     scanner.last = ''; scanner.lastCount = 0; scanner.torchOn = false; scanner.pendingId = null;
     $('#scanner-still').hidden = true;
+    $('.scanner').classList.remove('detected');
     $('#btn-scan-again').hidden = true;
     $('#btn-torch').hidden = true;
     setHint(scanHint());
@@ -608,6 +609,7 @@
     stopCamera();
     scanner.pendingId = null;
     $('#scanner-still').hidden = true;
+    $('.scanner').classList.remove('detected');
     const dlg = $('#dlg-scanner');
     if (dlg.open) dlg.close();
   }
@@ -683,7 +685,8 @@
     if (!scanner.multi) {
       // Modo uno: se congela la imagen, se busca el libro y se abre la revisión.
       freezeFrame();
-      setHint('ISBN ' + isbn + ' detectado. Buscando datos…');
+      $('.scanner').classList.add('detected');   // en verde: leído correctamente, no se ha colgado
+      setHint('✓ ISBN ' + isbn + ' leído. Buscando datos…');
       $('#btn-scan-again').hidden = false;
       addIsbnItem(isbn).then((item) => { scanner.pendingId = item.id; afterItemRun(item); });
       return;

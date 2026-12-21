@@ -278,6 +278,19 @@ dialog.fullscreen > * { max-width: 640px; margin: 0 auto; }
   margin: 0; padding: 0.6rem 0.8rem; border-radius: 10px; width: 100%;
   background: rgba(0, 0, 0, 0.65); color: #fff; text-align: center;
 }
+/* Modo uno: código leído → todo en verde y una marca de verificación sobre la imagen congelada */
+.scanner.detected .scanner-still { filter: saturate(0.6) brightness(0.8); }
+.scanner.detected .scanner-frame {
+  border: 5px solid #43a047;
+  box-shadow: 0 0 0 100vmax rgba(27, 94, 32, 0.45);
+  display: grid; place-items: center;
+}
+.scanner.detected .scanner-frame::after {
+  content: "✓";
+  font-size: 4.5rem; line-height: 1; font-weight: 900; color: #fff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.scanner.detected .scanner-hint { background: #2e7d32; font-weight: 700; }
 .scan-mode {
   min-height: 44px; padding: 0.3rem 1rem; border-radius: 999px;
   background: rgba(0, 0, 0, 0.65); color: #fff; border: 2px solid #fff; font-weight: 700;
