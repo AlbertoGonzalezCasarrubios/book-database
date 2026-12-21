@@ -1,0 +1,26 @@
+# --- Secretos y configuración local: NUNCA al repositorio ---
+qr-config*.png
+*.secret
+*.secret.*
+secrets/
+.env
+.env.*
+.clasp.json
+.clasprc.json
+creds.json
+credentials*.json
+client_secret*.json
+
+# --- Herramientas ---
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# --- Sistema / editores ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

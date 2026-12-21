@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#1d3557">
+  <meta name="apple-mobile-web-app-title" content="Inventario">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Inventario</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="core.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <noscript><p class="notice">Esta herramienta necesita JavaScript.</p></noscript>
+
+  <!-- Sin configuración -->
+  <main id="screen-setup" class="screen" hidden>
+    <h1>Inventario</h1>
+    <p class="lead">Escanea el QR de configuración</p>
+    <p>Te lo da quien organiza el inventario. Si has instalado la app en la pantalla de inicio, escanéalo desde aquí dentro.</p>
+    <button id="btn-setup-scan" class="big primary" type="button">Escanear QR de configuración</button>
+    <details class="paste">
+      <summary>¿No puedes escanearlo? Pega el enlace</summary>
+      <label for="setup-link">Enlace de configuración</label>
+      <textarea id="setup-link" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <button id="btn-setup-paste" class="big" type="button">Usar este enlace</button>
+    </details>
+    <p id="setup-msg" class="msg" role="status"></p>
+  </main>
+
+  <!-- Pantalla principal -->
+  <main id="screen-main" class="screen" hidden>
+    <header class="topbar">
+      <button id="btn-box" class="box-btn" type="button" aria-label="Cambiar caja activa">
+        <span class="box-label">Caja activa</span>
+        <span id="box-value" class="box-value">—</span>
+      </button>
+      <p class="meta">
+        <span id="user-value"></span>
+        · <span id="today-count">0</span> hoy
+        <span id="net-status" class="net"></span>
+      </p>
+      <p id="banner" class="banner" hidden></p>
+    </header>
+
+    <section class="actions" aria-label="Añadir">
+      <button id="btn-scan" class="big primary" type="button">Escanear ISBN</button>
+      <button id="btn-photo" class="big" type="button">Foto portadilla</button>
+      <button id="btn-object" class="big" type="button">Objeto</button>
+      <div class="row-small">
+        <button id="btn-isbn-manual" type="button">Escribir ISBN</button>
+        <button id="btn-manual" type="button">Entrada manual</button>
+      </div>
+    </section>
+
+    <section class="queue" aria-labelledby="queue-title">
+      <h2 id="queue-title">Cola <span id="queue-summary" class="summary"></span></h2>
+      <ul id="queue-list" class="queue-list"></ul>
+      <p id="queue-empty" class="empty">Aún no hay nada en la cola.</p>
+    </section>
+
+    <footer class="bottombar">
+      <button id="btn-advanced" type="button">Avanzado</button>
+    </footer>
+  </main>
+
+  <input id="file-photo" type="file" accept="image/*" capture="environment" hidden>
+  <input id="file-object" type="file" accept="image/*" capture="environment" hidden>
+
+  <!-- Escáner -->
+  <dialog id="dlg-scanner" class="fullscreen scanner-dialog" aria-label="Escáner">
+    <div class="scanner">
+      <video id="scanner-video" playsinline muted autoplay></video>
+      <div class="scanner-frame" aria-hidden="true"></div>
+      <p id="scanner-hint" class="scanner-hint" role="status"></p>
+      <ul id="scanner-last" class="scanner-last"></ul>
+      <div class="scanner-bar">
+        <button id="btn-torch" type="button" hidden>Linterna</button>
+        <button id="btn-scanner-type" type="button">Escribir ISBN</button>
+        <button id="btn-scanner-close" class="primary" type="button">Cerrar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Revisión -->
+  <dialog id="dlg-review" class="fullscreen" aria-labelledby="review-title">
+    <form id="review-form" novalidate>
+      <header class="dlg-head">
+        <h2 id="review-title">Revisar</h2>
+        <span id="review-origin" class="chip"></span>
+      </header>
+      <img id="review-photo" class="review-photo" alt="Foto tomada" hidden>
+      <p id="review-warning" class="warning" hidden></p>
+      <p id="review-duplicate" class="duplicate" hidden></p>
+      <fieldset id="review-candidates" class="candidates" hidden>
+        <legend>Elige el que corresponde</legend>
+        <div id="review-candidates-list"></div>
+      </fieldset>
+
+      <fieldset class="segmented">
+        <legend>Tipo</legend>
+        <label><input type="radio" name="tipo" value="libro" checked> Libro</label>
+        <label><input type="radio" name="tipo" value="objeto"> Objeto</label>
+      </fieldset>
+
+      <label for="f-titulo" id="f-titulo-label">Título</label>
+      <input id="f-titulo" name="titulo" autocomplete="off">
+      <div class="book-only">
+        <label for="f-autores">Autores <small>(separados por ;)</small></label>
+        <input id="f-autores" name="autores" autocomplete="off">
+        <label for="f-editorial">Editorial</label>
+        <input id="f-editorial" name="editorial" autocomplete="off">
+        <div class="grid2">
+          <div>
+            <label for="f-anio">Año</label>
+            <input id="f-anio" name="anio" inputmode="numeric" maxlength="4" autocomplete="off">
+          </div>
+          <div>
+            <label for="f-idioma">Idioma</label>
+            <input id="f-idioma" name="idioma" maxlength="12" autocomplete="off" placeholder="es">
+          </div>
+        </div>
+        <label for="f-edicion">Edición</label>
+        <input id="f-edicion" name="edicion" autocomplete="off">
+        <label for="f-isbn">ISBN</label>
+        <input id="f-isbn" name="isbn13" inputmode="numeric" autocomplete="off">
+      </div>
+      <label for="f-caja">Caja</label>
+      <input id="f-caja" name="caja" autocomplete="off" autocapitalize="characters">
+
+      <details class="more">
+        <summary>Más campos (estado, destino, valor, notas)</summary>
+        <label for="f-estado">Estado de conservación</label>
+        <select id="f-estado" name="estado">
+          <option value="">—</option>
+          <option>nuevo</option><option>muy bueno</option><option>bueno</option><option>aceptable</option><option>malo</option>
+        </select>
+        <label for="f-destino">Destino</label>
+        <select id="f-destino" name="destino">
+          <option value="">—</option>
+          <option>vender</option><option>quedarse</option><option>donar</option>
+        </select>
+        <div class="grid2">
+          <div>
+            <label for="f-vmin">Valor mín. (€)</label>
+            <input id="f-vmin" name="valor_min" inputmode="decimal" autocomplete="off">
+          </div>
+          <div>
+            <label for="f-vmax">Valor máx. (€)</label>
+            <input id="f-vmax" name="valor_max" inputmode="decimal" autocomplete="off">
+          </div>
+        </div>
+        <label for="f-notas">Notas</label>
+        <textarea id="f-notas" name="notas" rows="3"></textarea>
+      </details>
+
+      <p id="review-error" class="msg error" role="alert"></p>
+      <div class="review-actions">
+        <button id="btn-review-ok" class="big primary" type="submit">OK</button>
+        <button id="btn-review-ai" class="big" type="button">Reintentar con IA</button>
+        <div class="row-small">
+          <button id="btn-review-later" type="button">Luego</button>
+          <button id="btn-review-discard" class="danger" type="button">Descartar</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Caja y nombre -->
+  <dialog id="dlg-settings" aria-labelledby="settings-title">
+    <form id="settings-form" novalidate>
+      <h2 id="settings-title">Caja y nombre</h2>
+      <label for="s-box">Caja activa</label>
+      <input id="s-box" name="box" autocomplete="off" autocapitalize="characters" placeholder="C-014" maxlength="30">
+      <label for="s-user">Tu nombre (añadido por)</label>
+      <input id="s-user" name="user" autocomplete="given-name" maxlength="40">
+      <p id="settings-error" class="msg error" role="alert"></p>
+      <div class="row-small">
+        <button id="btn-settings-cancel" type="button">Cancelar</button>
+        <button class="primary" type="submit">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ISBN a mano -->
+  <dialog id="dlg-isbn" aria-labelledby="isbn-title">
+    <form id="isbn-form" novalidate>
+      <h2 id="isbn-title">Escribir ISBN</h2>
+      <label for="i-isbn">ISBN (10 o 13 cifras, con o sin guiones)</label>
+      <input id="i-isbn" name="isbn" inputmode="numeric" autocomplete="off" maxlength="20">
+      <p id="isbn-error" class="msg error" role="alert"></p>
+      <div class="row-small">
+        <button id="btn-isbn-cancel" type="button">Cancelar</button>
+        <button class="primary" type="submit">Buscar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Avanzado -->
+  <dialog id="dlg-advanced" class="fullscreen" aria-labelledby="adv-title">
+    <div class="adv">
+      <header class="dlg-head">
+        <h2 id="adv-title">Avanzado</h2>
+        <button id="btn-adv-close" class="primary" type="button">Cerrar</button>
+      </header>
+      <a id="adv-sheet-link" class="big link-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>Abrir la hoja de cálculo</a>
+      <button id="adv-undo-last" class="big" type="button">Deshacer última</button>
+
+      <h3>Últimas 10 entradas <button id="adv-refresh" class="small" type="button">Actualizar</button></h3>
+      <ul id="adv-recent" class="recent"></ul>
+
+      <h3>Ajustes</h3>
+      <button id="adv-change" type="button">Cambiar caja / nombre</button>
+      <label for="adv-theme">Tema</label>
+      <select id="adv-theme">
+        <option value="">Automático</option>
+        <option value="light">Claro</option>
+        <option value="dark">Oscuro</option>
+      </select>
+      <label class="check"><input id="adv-autosave" type="checkbox"> Guardar sin revisar los ISBN encontrados que no estén duplicados</label>
+      <button id="adv-retry" type="button">Reintentar ahora los pendientes</button>
+      <button id="adv-clear" type="button">Quitar de la lista los ya guardados</button>
+
+      <h3>Conexión</h3>
+      <p id="adv-info" class="info"></p>
+      <button id="adv-reconfigure" type="button">Escanear otro QR de configuración</button>
+      <button id="adv-forget" class="danger" type="button">Borrar la configuración de este móvil</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

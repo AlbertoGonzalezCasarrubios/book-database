@@ -1,0 +1,4 @@
+# Alternativa a GitHub Pages: Netlify (las cabeceras están en web/_headers).
+[build]
+  publish = "web"
+  command = "sed -i \"s/__BUILD__/${COMMIT_REF:0:8}/\" web/sw.js"

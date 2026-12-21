@@ -1,0 +1,9 @@
+# Cabeceras para Netlify y Cloudflare Pages (GitHub Pages las ignora; la CSP va además en index.html).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(self), microphone=(), geolocation=()
+
+/sw.js
+  Cache-Control: no-cache

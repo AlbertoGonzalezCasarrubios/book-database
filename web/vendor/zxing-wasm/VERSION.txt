@@ -1,0 +1,1 @@
+zxing-wasm 3.1.9 (https://www.npmjs.com/package/zxing-wasm) — dist/iife/reader/index.js y dist/reader/zxing_reader.wasm, sin modificar.
