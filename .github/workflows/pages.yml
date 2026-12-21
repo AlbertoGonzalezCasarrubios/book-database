@@ -26,12 +26,12 @@ jobs:
           node-version: 22
       - run: node tests/normalize.test.js
 
-  deploy:
+  # Empaqueta web/ y lo sube como artefacto. Va en un trabajo aparte del despliegue:
+  # así el artefacto ya está registrado cuando se publica, y relanzar un despliegue
+  # fallido no duplica el artefacto.
+  build:
     needs: test
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - name: Marcar la versión del service worker con el commit
@@ -40,5 +40,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5
