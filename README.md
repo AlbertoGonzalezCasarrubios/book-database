@@ -1,5 +1,7 @@
 # Inventario de libros y objetos
 
+**App:** https://albertogonzalezcasarrubios.github.io/book-database/ (ábrela con el QR de configuración; sin él pide escanearlo)
+
 Herramienta web para el móvil, instalable como app (PWA), con la que hasta 3 personas a la vez inventarían libros y objetos por cajas al vaciar una casa. Cada elemento acaba como una fila en una Google Sheet privada.
 
 - **Libros con código de barras**: se escanea el ISBN y los datos salen de Google Books u Open Library.
