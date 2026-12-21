@@ -22,12 +22,13 @@ Cómo está construido por dentro: [ARCHITECTURE.md](ARCHITECTURE.md).
 3. [Propiedades del script (configuración)](#propiedades-del-script-configuración)
 4. [Uso diario](#uso-diario)
 5. [Rotar el token](#rotar-el-token)
-6. [Gemini: capa gratuita y cómo activar la facturación](#gemini-capa-gratuita-y-cómo-activar-la-facturación)
-7. [Prueba con 30 libros y elección de la cascada](#prueba-con-30-libros-y-elección-de-la-cascada)
-8. [Columnas de búsqueda de precio (HYPERLINK)](#columnas-de-búsqueda-de-precio-hyperlink)
-9. [Límites conocidos](#límites-conocidos)
-10. [Pruebas y comprobación de secretos](#pruebas-y-comprobación-de-secretos)
-11. [Suposiciones tomadas](#suposiciones-tomadas)
+6. [Limpiar el inventario tras una prueba](#limpiar-el-inventario-tras-una-prueba)
+7. [Gemini: capa gratuita y cómo activar la facturación](#gemini-capa-gratuita-y-cómo-activar-la-facturación)
+8. [Prueba con 30 libros y elección de la cascada](#prueba-con-30-libros-y-elección-de-la-cascada)
+9. [Columnas de búsqueda de precio (HYPERLINK)](#columnas-de-búsqueda-de-precio-hyperlink)
+10. [Límites conocidos](#límites-conocidos)
+11. [Pruebas y comprobación de secretos](#pruebas-y-comprobación-de-secretos)
+12. [Suposiciones tomadas](#suposiciones-tomadas)
 
 ---
 
@@ -220,6 +221,25 @@ Lo que esté en la cola de un móvil no se pierde: se envía cuando ese móvil t
 Para **cortar el acceso del todo**: borra la propiedad `TOKEN` o archiva la implementación en *Gestionar implementaciones*.
 
 Para regenerar el QR **sin** rotar (por ejemplo, si cambió la URL del sitio): `--token "TOKEN_ACTUAL"`.
+
+---
+
+## Limpiar el inventario tras una prueba
+
+Al abrir la hoja aparece un menú **Inventario → Limpiar inventario (pruebas)…**. Vacía todas las filas de datos y manda sus fotos a la papelera de Drive. Conserva la fila de cabeceras, los formatos, los desplegables y las columnas extra de la derecha (enlaces de precio).
+
+| Filas en la hoja | Qué hace |
+|---|---|
+| Menos de 10 | Borra sin preguntar y muestra un aviso abajo a la derecha con lo borrado. |
+| De 10 a 50 | Pide confirmación (Sí/No). |
+| Más de 50 | Hay que escribir **BORRAR**: con tantas filas ya no parece una prueba. |
+
+- Si alguien guarda algo mientras confirmas, no se borra nada y te pide repetir, para no llevarse por delante una fila que no viste.
+- Las fotos van a la **papelera** de Drive, no se eliminan del todo: se pueden recuperar durante 30 días.
+- Las filas tampoco se pierden del todo: se pueden recuperar con **Archivo → Historial de versiones** de la hoja.
+- Para borrar **solo** las filas de prueba y conservar el resto, usa una caja de prueba (`PRUEBA`) y elimina esas filas con un filtro. También puedes usar **Deshacer** en la app para las últimas 20.
+
+**Primera vez:** después de pegar el código nuevo del script, guarda y **recarga la hoja** para que aparezca el menú. No pide permisos nuevos. No hace falta volver a implementar la aplicación web para el menú, aunque conviene hacerlo («Nueva versión») para que la web use el mismo código.
 
 ---
 

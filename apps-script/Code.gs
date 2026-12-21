@@ -249,11 +249,21 @@ function actionUndo_(req) {
   } finally {
     lock.releaseLock();
   }
-  var fileId = (fotoUrl.match(/\/d\/([A-Za-z0-9_-]+)/) || [])[1];
-  if (fileId) {
-    try { Drive.Files.update({ trashed: true }, fileId); } catch (err) { console.warn('No se pudo mover la foto a la papelera: ' + err.message); }
-  }
+  trashPhoto_(fotoUrl);
   return { id: id, deleted: true };
+}
+
+/** Mueve a la papelera de Drive la foto de una fila (si la hay). Devuelve true si lo consiguió. */
+function trashPhoto_(fotoUrl) {
+  var fileId = (String(fotoUrl || '').match(/\/d\/([A-Za-z0-9_-]+)/) || [])[1];
+  if (!fileId) return false;
+  try {
+    Drive.Files.update({ trashed: true }, fileId);
+    return true;
+  } catch (err) {
+    console.warn('No se pudo mover la foto a la papelera: ' + err.message);
+    return false;
+  }
 }
 
 function publicRow_(o) {
@@ -629,6 +639,87 @@ function photosFolderId_(props) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ================================================================== */
+/* Menú de la hoja: limpiar el inventario tras una prueba              */
+/* ================================================================== */
+
+var CLEAN_SILENT_BELOW = 10;  // menos de 10 filas: se borra sin preguntar
+var CLEAN_STRONG_ABOVE = 50;  // más de 50 filas: hay que escribir BORRAR
+
+/** Añade el menú «Inventario» al abrir la hoja (activador simple). */
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('Inventario')
+    .addItem('Limpiar inventario (pruebas)…', 'limpiarInventario')
+    .addToUi();
+}
+
+/**
+ * Vacía todas las filas de datos (conserva cabeceras, formatos, desplegables y
+ * columnas extra de la derecha) y manda sus fotos a la papelera de Drive.
+ *   - menos de 10 filas: sin preguntar;
+ *   - de 10 a 50: pide confirmación;
+ *   - más de 50: hay que escribir BORRAR.
+ * Ejecútala desde el menú Inventario de la hoja (desde el editor no puede preguntar).
+ */
+function limpiarInventario() {
+  var ui = null;
+  try { ui = SpreadsheetApp.getUi(); } catch (err) { ui = null; }
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = getSheet_();
+  var n = lastDataRow_(sheet) - 1;
+
+  if (n <= 0) { notify_(ui, ss, 'La hoja ya está vacía.'); return; }
+
+  // Preguntar ANTES de bloquear la hoja, para no frenar a quien esté guardando.
+  if (n >= CLEAN_SILENT_BELOW) {
+    if (!ui) throw new Error('Hay ' + n + ' filas: ejecútalo desde el menú Inventario de la hoja para poder confirmar.');
+    if (n > CLEAN_STRONG_ABOVE) {
+      var r = ui.prompt('⚠ Limpiar inventario',
+        'Hay ' + n + ' filas: esto no parece una prueba.\n\nSe borrarán TODAS y sus fotos irán a la papelera de Drive.\nPara continuar escribe BORRAR:',
+        ui.ButtonSet.OK_CANCEL);
+      if (r.getSelectedButton() !== ui.Button.OK || r.getResponseText().trim().toUpperCase() !== 'BORRAR') {
+        ui.alert('Cancelado. No se ha borrado nada.');
+        return;
+      }
+    } else {
+      var ok = ui.alert('Limpiar inventario',
+        'Se borrarán ' + n + ' filas y sus fotos irán a la papelera de Drive. ¿Continuar?',
+        ui.ButtonSet.YES_NO);
+      if (ok !== ui.Button.YES) return;
+    }
+  }
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(LOCK_WAIT_MS)) { notify_(ui, ss, 'La hoja está ocupada (alguien está guardando). Inténtalo en unos segundos.'); return; }
+  var fotos;
+  try {
+    var now = lastDataRow_(sheet) - 1;
+    if (now > n) {
+      notify_(ui, ss, 'Han entrado ' + (now - n) + ' filas nuevas mientras confirmabas. No se ha borrado nada; vuelve a intentarlo.');
+      return;
+    }
+    n = now;
+    if (n <= 0) { notify_(ui, ss, 'La hoja ya está vacía.'); return; }
+    fotos = sheet.getRange(2, columnIndex('foto_url') + 1, n, 1).getValues();
+    sheet.getRange(2, 1, n, COLUMNS.length).clearContent();   // conserva formatos y desplegables
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+
+  var trashed = 0;
+  fotos.forEach(function (f) { if (trashPhoto_(f[0])) trashed++; });
+  var msg = 'Borradas ' + n + ' filas' + (trashed ? ' y ' + trashed + ' fotos a la papelera' : '') + '.';
+  console.log(msg);
+  ss.toast(msg, 'Inventario', 6);
+}
+
+function notify_(ui, ss, msg) {
+  console.log(msg);
+  if (ui) ui.alert(msg); else ss.toast(msg, 'Inventario', 6);
 }
 
 /* ================================================================== */

@@ -183,6 +183,16 @@ stateDiagram-v2
 - **Fórmulas**: los textos que empiezan por `=`, `+`, `-` o `@` se guardan con `'` delante (`sheetSafe`), para que un título nunca se ejecute como fórmula.
 - **Duplicados**: `TextFinder` sobre la columna `isbn13` devuelve caja y fila de las coincidencias (máximo 5). Es un aviso: no bloquea, porque puede haber dos ejemplares.
 
+## Menú de la hoja
+
+`onOpen` (activador simple) añade el menú **Inventario** a la hoja. `limpiarInventario()`:
+- pregunta **antes** de tomar el bloqueo, para no frenar a quien esté guardando;
+- con el bloqueo, vuelve a contar las filas: si han entrado nuevas mientras se confirmaba, cancela;
+- vacía con `clearContent`, que conserva formatos y desplegables, y solo las columnas del esquema;
+- manda las fotos a la papelera fuera del bloqueo.
+
+Los umbrales están en `CLEAN_SILENT_BELOW` (10) y `CLEAN_STRONG_ABOVE` (50). No se ofrece como acción de la API: limpiar solo es posible para quien puede abrir la hoja.
+
 ## Seguridad
 
 Modelo de amenazas: el repositorio y la web son **públicos**. La URL `/exec` también es alcanzable por cualquiera. Lo que se protege es la hoja (lectura y escritura), las cuotas y las claves.
