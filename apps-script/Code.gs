@@ -12,7 +12,7 @@
  * la petición (contiene el token y la imagen).
  */
 
-var VERSION = '1.0.0';
+var VERSION = '1.1.0';
 
 var DEFAULTS = {
   SHEET_NAME: 'Inventario',
@@ -58,7 +58,9 @@ function doPost(e) {
     identifyPhoto: actionIdentifyPhoto_,
     save: actionSave_,
     recent: actionRecent_,
-    undo: actionUndo_
+    undo: actionUndo_,
+    get: actionGet_,
+    update: actionUpdate_
   };
   var handler = handlers[req.action];
   if (!handler) return json_({ ok: false, error: 'UNKNOWN_ACTION', message: 'Acción desconocida.' });
@@ -211,6 +213,53 @@ function actionSave_(req, props) {
   }
 }
 
+/** Fila completa por ID, para revisarla o editarla desde la app. */
+function actionGet_(req) {
+  var id = String(req.id || '').toLowerCase();
+  if (!isUuid(id)) return { ok: false, error: 'BAD_REQUEST', message: 'ID no válido.' };
+  var sheet = getSheet_();
+  var found = findRowById_(sheet, id);
+  if (!found) return { ok: false, error: 'NOT_FOUND', message: 'Esa fila ya no está en la hoja.' };
+  return { rowNumber: found.rowNumber, row: fullRow_(found.raw) };
+}
+
+/**
+ * Corrige una fila ya guardada. Se sustituyen los campos editables (normalizados
+ * otra vez en el servidor) y la caja; se conservan ID, fecha, quién la añadió,
+ * foto, origen y fiabilidad.
+ */
+function actionUpdate_(req) {
+  var id = String(req.id || '').toLowerCase();
+  if (!isUuid(id)) return { ok: false, error: 'BAD_REQUEST', message: 'ID no válido.' };
+  var c = normalizeCandidate(req.candidate);
+  if (!c.titulo && !c.isbn13) return { ok: false, error: 'BAD_REQUEST', message: 'Hace falta al menos un título o un ISBN.' };
+  var sheet = getSheet_();
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(LOCK_WAIT_MS)) return { ok: false, error: 'BUSY', message: 'La hoja está ocupada; inténtalo de nuevo.' };
+  try {
+    var found = findRowById_(sheet, id);
+    if (!found) return { ok: false, error: 'NOT_FOUND', message: 'Esa fila ya no está en la hoja.' };
+    var old = rowToObject(found.raw);
+    c.origen = old.origen;
+    c.fiabilidad = old.fiabilidad;
+    var box = normalizeBox(req.box) || old.caja;
+    var row = candidateToRow(c, { id: old.id, fecha: old.fecha_hora, user: old.anadido_por, box: box, fotoUrl: old.foto_url });
+    sheet.getRange(found.rowNumber, 1, 1, COLUMNS.length).setValues([row]);
+    SpreadsheetApp.flush();
+    return { id: id, rowNumber: found.rowNumber, row: fullRow_(row) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Todos los campos de una fila, listos para JSON (fechas en ISO, ISBN como texto). */
+function fullRow_(raw) {
+  var o = rowToObject(raw);
+  o.fecha_hora = o.fecha_hora instanceof Date ? o.fecha_hora.toISOString() : String(o.fecha_hora || '');
+  o.isbn13 = String(o.isbn13 || '');
+  return o;
+}
+
 function actionRecent_(req) {
   var n = Math.max(1, Math.min(50, Number(req.n) || 10));
   var sheet = getSheet_();
@@ -341,7 +390,7 @@ function findRowById_(sheet, id) {
   if (!cell) return null;
   var rowNumber = cell.getRow();
   var row = sheet.getRange(rowNumber, 1, 1, COLUMNS.length).getValues()[0];
-  return { rowNumber: rowNumber, row: publicRow_(rowToObject(row)) };
+  return { rowNumber: rowNumber, row: publicRow_(rowToObject(row)), raw: row };
 }
 
 /** Filas que ya tienen ese ISBN: [{id, caja, fila, titulo}] (máx. 5). */

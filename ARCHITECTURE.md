@@ -81,6 +81,8 @@ Petición: `{ token, action, ...parámetros }`. Respuesta: `{ ok: true, ... }` o
 | `save` | `id (UUID), candidate, box, user, imageBase64?, mime?` | `id, rowNumber, row, alreadySaved?` |
 | `recent` | `n` (1–50, por defecto 10) | `rows[{id, fecha_hora, anadido_por, caja, tipo, isbn13, titulo, autores, origen, rowNumber}]` |
 | `undo` | `id` | `id, deleted` |
+| `get` | `id` | `rowNumber, row` (todos los campos) |
+| `update` | `id, candidate, box?` | `id, rowNumber, row`. Sustituye los campos editables (normalizados otra vez) y la caja; conserva ID, fecha, `añadido_por`, foto, origen y fiabilidad. |
 
 Códigos de error:
 
@@ -93,7 +95,7 @@ Códigos de error:
 | `GEMINI_MODEL`, `GEMINI_AUTH`, `GEMINI_NOT_CONFIGURED`, `GEMINI_UNAVAILABLE`, `GEMINI_EMPTY` | Problemas con Gemini (modelo, clave, configuración, disponibilidad, respuesta vacía). |
 | `OCR_ERROR` | Falló el OCR de Drive. |
 | `BUSY` | No se obtuvo el bloqueo de la hoja. Es reintentable. |
-| `NOT_FOUND` | El elemento a deshacer no está entre las últimas 20 filas. |
+| `NOT_FOUND` | El elemento a deshacer no está entre las últimas 20 filas, o la fila pedida a `get`/`update` ya no existe. |
 | `SCHEMA_MISMATCH` | Las cabeceras de la hoja no coinciden con el esquema. |
 | `INTERNAL` | Error inesperado. |
 | `UNKNOWN_ACTION` | Acción desconocida. |
@@ -142,6 +144,12 @@ flowchart TD
 - Si ningún nivel es fiable pero el OCR dio candidatos flojos, se devuelven (hasta 3) con `warning: 'LOW_CONFIDENCE'` para que la persona elija.
 - **Reintentar con IA** vuelve a llamar a `identifyPhoto` con `mode: 'gemini'`, saltándose el OCR.
 - `steps` registra qué hizo cada nivel (`ok`, `weak`, `no_match` o `error`), lo que ayuda a diagnosticar.
+
+## Escáner: modo uno y modo varios
+
+- **Uno** (por defecto): al aceptar un ISBN se copia el fotograma a una imagen fija (`#scanner-still`), se apaga la cámara y el elemento entra en la cola marcado como pendiente del escáner (`scanner.pendingId`). Cuando el planificador termina con él (`afterItemRun`), se cierra el escáner y se abre la revisión. Si se guardó solo (guardado automático) o no hay red, se indica en pantalla y queda en la cola.
+- **Varios**: la cámara sigue encendida; cada ISBN entra en la cola y se ignora el mismo ISBN durante 5 s.
+- El modo se guarda en `localStorage` (`inv.scanMulti`).
 
 ## Cola del cliente
 

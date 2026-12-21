@@ -77,12 +77,17 @@
   <dialog id="dlg-scanner" class="fullscreen scanner-dialog" aria-label="Escáner">
     <div class="scanner">
       <video id="scanner-video" playsinline muted autoplay></video>
+      <img id="scanner-still" class="scanner-still" alt="Imagen congelada del código leído" hidden>
       <div class="scanner-frame" aria-hidden="true"></div>
-      <p id="scanner-hint" class="scanner-hint" role="status"></p>
+      <div class="scanner-top">
+        <p id="scanner-hint" class="scanner-hint" role="status"></p>
+        <button id="btn-scan-mode" class="scan-mode" type="button" aria-pressed="false">Modo: uno</button>
+      </div>
       <ul id="scanner-last" class="scanner-last"></ul>
       <div class="scanner-bar">
         <button id="btn-torch" type="button" hidden>Linterna</button>
         <button id="btn-scanner-type" type="button">Escribir ISBN</button>
+        <button id="btn-scan-again" type="button" hidden>Escanear otro</button>
         <button id="btn-scanner-close" class="primary" type="button">Cerrar</button>
       </div>
     </div>
@@ -96,6 +101,7 @@
         <span id="review-origin" class="chip"></span>
       </header>
       <img id="review-photo" class="review-photo" alt="Foto tomada" hidden>
+      <a id="review-photo-link" class="photo-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Ver la foto en Drive</a>
       <p id="review-warning" class="warning" hidden></p>
       <p id="review-duplicate" class="duplicate" hidden></p>
       <fieldset id="review-candidates" class="candidates" hidden>

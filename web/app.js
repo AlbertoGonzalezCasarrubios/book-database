@@ -10,7 +10,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.1.0';
   const CONCURRENCY = 2;
   const MAX_SIDE = 1280;
   const JPEG_QUALITY = 0.8;
@@ -26,6 +26,7 @@
     theme: 'inv.theme',
     autosave: 'inv.autosave',
     lastSaved: 'inv.lastSaved',
+    scanMulti: 'inv.scanMulti',
     count: 'inv.count.',
     ping: 'inv.ping'
   };
@@ -319,6 +320,7 @@
     } finally {
       running--;
       await persist(item);
+      afterItemRun(item);
       pump();
     }
   }
@@ -478,6 +480,7 @@
     const item = newItem('isbn', { isbn });
     await persist(item);
     pump();
+    return item;
   }
 
   /* ---------------------------------------------------------------- */
@@ -531,25 +534,50 @@
   }
 
   const scanner = {
-    stream: null, active: false, mode: 'isbn', detect: null,
+    stream: null, active: false, mode: 'isbn', detect: null, multi: false, pendingId: null,
     last: '', lastCount: 0, accepted: new Map(), torchOn: false, notIsbnShown: 0
   };
 
+  function scanHint() {
+    if (scanner.mode === 'qr') return 'Apunta al QR de configuración';
+    return scanner.multi
+      ? 'Modo varios: escanea libros seguidos; cada uno queda en la cola para revisar.'
+      : 'Apunta al código de barras.';
+  }
+
+  function renderScanMode() {
+    const btn = $('#btn-scan-mode');
+    btn.hidden = scanner.mode !== 'isbn';
+    btn.textContent = scanner.multi ? 'Modo: varios' : 'Modo: uno';
+    btn.setAttribute('aria-pressed', scanner.multi ? 'true' : 'false');
+  }
+
   async function openScanner(mode) {
     scanner.mode = mode;
-    scanner.last = ''; scanner.lastCount = 0; scanner.accepted.clear(); scanner.torchOn = false;
-    const dlg = $('#dlg-scanner');
+    scanner.multi = mode === 'isbn' && !!store.get(LS.scanMulti, false);
+    scanner.accepted.clear();
+    scanner.pendingId = null;
     $('#scanner-last').replaceChildren();
     $('#btn-scanner-type').hidden = mode !== 'isbn';
+    renderScanMode();
+    $('#dlg-scanner').showModal();
+    await startCamera();
+  }
+
+  /** Enciende la cámara y el bucle de lectura (también al pulsar «Escanear otro»). */
+  async function startCamera() {
+    scanner.last = ''; scanner.lastCount = 0; scanner.torchOn = false; scanner.pendingId = null;
+    $('#scanner-still').hidden = true;
+    $('#btn-scan-again').hidden = true;
     $('#btn-torch').hidden = true;
-    setHint(mode === 'qr' ? 'Apunta al QR de configuración' : 'Apunta al código de barras. Puedes escanear varios seguidos.');
-    dlg.showModal();
+    setHint(scanHint());
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Este navegador no permite usar la cámara aquí');
       scanner.stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false
       });
+      if (!$('#dlg-scanner').open) { stopCamera(); return; }
       const video = $('#scanner-video');
       video.srcObject = scanner.stream;
       await video.play().catch(() => {});
@@ -559,8 +587,8 @@
       if (caps.focusMode && caps.focusMode.includes('continuous')) {
         track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
       }
-      setHint(mode === 'qr' ? 'Apunta al QR de configuración' : 'Apunta al código de barras. Puedes escanear varios seguidos.');
-      scanner.detect = await makeDetector(mode);
+      scanner.detect = scanner.detect && scanner.detectMode === scanner.mode ? scanner.detect : await makeDetector(scanner.mode);
+      scanner.detectMode = scanner.mode;
       scanner.active = true;
       scanLoop();
     } catch (e) {
@@ -569,13 +597,42 @@
     }
   }
 
-  function closeScanner() {
+  function stopCamera() {
     scanner.active = false;
     if (scanner.stream) scanner.stream.getTracks().forEach((t) => t.stop());
     scanner.stream = null;
     $('#scanner-video').srcObject = null;
+  }
+
+  function closeScanner() {
+    stopCamera();
+    scanner.pendingId = null;
+    $('#scanner-still').hidden = true;
     const dlg = $('#dlg-scanner');
     if (dlg.open) dlg.close();
+  }
+
+  /** Congela la imagen: copia el fotograma actual a una imagen fija y apaga la cámara. */
+  function freezeFrame() {
+    const video = $('#scanner-video');
+    const still = $('#scanner-still');
+    try {
+      if (video.videoWidth) {
+        const c = document.createElement('canvas');
+        c.width = video.videoWidth; c.height = video.videoHeight;
+        c.getContext('2d').drawImage(video, 0, 0);
+        still.src = c.toDataURL('image/jpeg', 0.7);
+        still.hidden = false;
+      }
+    } catch { /* sin imagen fija: no pasa nada */ }
+    stopCamera();
+  }
+
+  function toggleScanMode() {
+    scanner.multi = !scanner.multi;
+    store.set(LS.scanMulti, scanner.multi);
+    renderScanMode();
+    if (scanner.active) setHint(scanHint());
   }
 
   function setHint(text) { $('#scanner-hint').textContent = text; }
@@ -622,11 +679,38 @@
     scanner.accepted.set(isbn, Date.now());
     scanner.last = ''; scanner.lastCount = 0;
     vibrate(80);
+
+    if (!scanner.multi) {
+      // Modo uno: se congela la imagen, se busca el libro y se abre la revisión.
+      freezeFrame();
+      setHint('ISBN ' + isbn + ' detectado. Buscando datos…');
+      $('#btn-scan-again').hidden = false;
+      addIsbnItem(isbn).then((item) => { scanner.pendingId = item.id; afterItemRun(item); });
+      return;
+    }
     addIsbnItem(isbn);
     setHint('Añadido ' + isbn + '. Siguiente libro…');
     const list = $('#scanner-last');
     list.prepend(h('li', null, '✓ ' + isbn));
     while (list.children.length > 3) list.lastChild.remove();
+  }
+
+  /**
+   * Si el escáner (modo uno) está esperando a este elemento, actúa en cuanto termina:
+   * abre la revisión, confirma el guardado automático o avisa de que queda en la cola.
+   */
+  function afterItemRun(item) {
+    if (!scanner.pendingId || scanner.pendingId !== item.id || !$('#dlg-scanner').open) return;
+    if (item.status === 'review') {
+      closeScanner();
+      openReview(item.id);
+    } else if (item.status === 'queued' || item.status === 'saving' || item.status === 'saved') {
+      setHint('Guardado automáticamente: ' + ((item.draft && item.draft.titulo) || item.isbn));
+      scanner.pendingId = null;
+    } else if (item.waiting) {
+      setHint('Sin conexión: el ISBN queda en la cola y podrás revisarlo luego.');
+      scanner.pendingId = null;
+    }
   }
 
   async function toggleTorch() {
@@ -641,6 +725,7 @@
   /* ---------------------------------------------------------------- */
 
   let reviewId = null;
+  let editCtx = null;   // { id, rowNumber } mientras se edita una fila ya guardada
 
   const WARNINGS = {
     NOT_FOUND: 'No se ha encontrado este ISBN en Google Books ni en Open Library. Rellena los datos a mano.',
@@ -650,10 +735,27 @@
     RATE_LIMIT: 'Se ha agotado la cuota gratuita de la IA por ahora. Elige un candidato o rellena a mano; la foto se conserva.'
   };
 
+  /** 'review': elemento de la cola sin guardar · 'edit': fila ya guardada en la hoja. */
+  function setReviewMode(mode) {
+    const edit = mode === 'edit';
+    $('#btn-review-ok').textContent = edit ? 'Guardar cambios' : 'OK';
+    $('#btn-review-later').textContent = edit ? 'Cancelar' : 'Luego';
+    $('#btn-review-discard').hidden = edit;
+    $('#review-photo-link').hidden = true;
+    if (edit) {
+      $('#btn-review-ai').hidden = true;
+      $('#review-candidates').hidden = true;
+      $('#review-warning').hidden = true;
+      $('#review-duplicate').hidden = true;
+    }
+  }
+
   function openReview(id) {
     const item = items.get(id);
     if (!item || item.status !== 'review') return;
     if ($('#dlg-review').open) $('#dlg-review').close();
+    editCtx = null;
+    setReviewMode('review');
     reviewId = id;
     const r = item.result || { candidates: [] };
     const d = { ...emptyDraft(item.kind === 'object' ? 'objeto' : 'libro'), ...(item.draft || {}) };
@@ -749,8 +851,71 @@
     return item && item.status === 'review' ? item : null;
   }
 
+  /** Abre una fila ya guardada (de «Últimas entradas» o de la cola) para revisarla y corregirla. */
+  async function openEdit(id) {
+    if (navigator.onLine === false) { toast('Sin conexión: para editar una fila guardada hace falta red'); return; }
+    toast('Abriendo…', 1500);
+    let res;
+    try {
+      res = await api('get', { id });
+    } catch (e) {
+      toast(e.code === 'UNKNOWN_ACTION'
+        ? 'El script no está actualizado: publica una versión nueva (ver README)'
+        : 'No se pudo abrir: ' + e.message, 5000);
+      return;
+    }
+    const r = res.row;
+    if ($('#dlg-review').open) $('#dlg-review').close();
+    editCtx = { id: r.id, rowNumber: res.rowNumber };
+    reviewId = null;
+    setReviewMode('edit');
+    $('#review-title').textContent = 'Editar · fila ' + res.rowNumber;
+    $('#review-origin').textContent = r.origen ? 'origen: ' + r.origen : '';
+    const local = items.get(r.id);
+    const thumb = local && local.image && local.image.thumb;
+    const photo = $('#review-photo');
+    photo.hidden = !thumb;
+    if (thumb) photo.src = thumb; else photo.removeAttribute('src');
+    const link = $('#review-photo-link');
+    if (/^https:\/\/drive\.google\.com\//.test(r.foto_url || '')) { link.href = r.foto_url; link.hidden = false; }
+    fillForm({ ...emptyDraft(), ...r, isbn13: r.isbn13 || '' }, r.caja);
+    $('#review-error').textContent = '';
+    $('#dlg-review').showModal();
+  }
+
+  async function saveEdit() {
+    const f = readForm();
+    const err = $('#review-error');
+    if (f.tipo === 'objeto' && !f.titulo) { err.textContent = 'Pon un nombre al objeto.'; return; }
+    if (f.tipo === 'libro' && !f.titulo && !f.isbn13) { err.textContent = 'Hace falta al menos el título o el ISBN.'; return; }
+    if (f.isbn13 && !Core.normalizeIsbn(f.isbn13)) { err.textContent = 'El ISBN no es válido (revisa las cifras).'; return; }
+    if (!f.caja) { err.textContent = 'Falta la caja.'; return; }
+    const { caja, ...fields } = f;
+    const okBtn = $('#btn-review-ok');
+    okBtn.disabled = true;
+    err.textContent = '';
+    try {
+      const id = editCtx.id;
+      const res = await api('update', { id, box: caja, candidate: { ...fields, isbn13: f.isbn13 ? Core.normalizeIsbn(f.isbn13) : '' } });
+      const local = items.get(id);
+      if (local) {
+        local.draft = { ...(local.draft || emptyDraft()), ...res.row };
+        local.box = res.row.caja;
+        await persist(local);
+      }
+      $('#dlg-review').close();
+      toast('Cambios guardados');
+      if ($('#dlg-advanced').open) loadRecent();
+    } catch (e) {
+      err.textContent = e.retryable ? 'Sin conexión o la hoja está ocupada: inténtalo de nuevo.' : 'No se pudo guardar: ' + e.message;
+    } finally {
+      okBtn.disabled = false;
+    }
+  }
+
   async function confirmReview(ev) {
     ev.preventDefault();
+    if (editCtx && $('#dlg-review').open) return saveEdit();
     const item = currentReviewItem();
     if (!item) return;
     const f = readForm();
@@ -865,7 +1030,7 @@
       toast('Reintentando…');
       return;
     }
-    if (it.status === 'saved') toast('Guardado' + (it.rowNumber ? ' en la fila ' + it.rowNumber : ''));
+    if (it.status === 'saved') openEdit(it.id);
   }
 
   function showBanner(text) {
@@ -958,10 +1123,11 @@
       for (const r of res.rows) {
         const undo = h('button', { type: 'button', class: 'small danger' }, 'Deshacer');
         undo.addEventListener('click', () => undoRow(r.id, r.titulo || r.isbn13, r.anadido_por));
-        ul.append(h('li', null,
+        const open = h('button', { type: 'button', class: 'r-open', 'aria-label': 'Revisar o editar' },
           h('span', { class: 'r-text' }, h('strong', null, r.titulo || r.isbn13 || '(sin título)'), h('br'),
-            'caja ' + r.caja + ' · ' + r.anadido_por + (r.tipo === 'objeto' ? ' · objeto' : '')),
-          undo));
+            'caja ' + r.caja + ' · ' + r.anadido_por + (r.tipo === 'objeto' ? ' · objeto' : '') + ' · tocar para editar'));
+        open.addEventListener('click', () => openEdit(r.id));
+        ul.append(h('li', null, open, undo));
       }
     } catch (e) {
       ul.replaceChildren(h('li', { class: 'muted' }, 'No se pudieron cargar: ' + e.message));
@@ -1080,12 +1246,15 @@
     $('#dlg-scanner').addEventListener('close', closeScanner);
     $('#btn-torch').addEventListener('click', toggleTorch);
     $('#btn-scanner-type').addEventListener('click', () => { closeScanner(); openIsbnDialog(); });
+    $('#btn-scan-mode').addEventListener('click', toggleScanMode);
+    $('#btn-scan-again').addEventListener('click', startCamera);
 
     $('#review-form').addEventListener('submit', confirmReview);
     $('#review-form').addEventListener('change', (e) => { if (e.target.name === 'tipo') updateTipoVisibility(); });
     $('#btn-review-ai').addEventListener('click', retryWithAI);
     $('#btn-review-discard').addEventListener('click', discardReview);
     $('#btn-review-later').addEventListener('click', () => $('#dlg-review').close());
+    $('#dlg-review').addEventListener('close', () => { editCtx = null; });
 
     $('#settings-form').addEventListener('submit', saveSettings);
     $('#btn-settings-cancel').addEventListener('click', () => $('#dlg-settings').close());

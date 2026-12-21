@@ -187,7 +187,11 @@ Los cambios en las propiedades se aplican al momento, sin volver a implementar.
 ## Uso diario
 
 1. **Caja activa** arriba: tócala para cambiarla, por ejemplo `C-014`. Cada elemento se guarda con la caja que estaba activa al añadirlo; se puede corregir en la revisión.
-2. **Escanear ISBN**: la cámara se queda abierta y se pueden escanear varios libros seguidos. Cada lectura se confirma con dos lecturas iguales y una vibración (en Android). Si el código no se deja leer, está el botón *Escribir ISBN*.
+2. **Escanear ISBN**. Arriba, en la cámara, el botón **Modo** cambia entre dos formas de trabajar (se recuerda en cada móvil):
+   - **Modo: uno** (por defecto). Al leer el código, la imagen **se congela**, la cámara se apaga y, en cuanto llegan los datos, se abre la revisión para pulsar **OK** y guardar. **Escanear otro** vuelve a encender la cámara.
+   - **Modo: varios**. La cámara sigue encendida para escanear libros seguidos; cada uno entra en la cola como «listo · revisar» y se revisa después.
+
+   Cada lectura se confirma con dos lecturas iguales y una vibración (en Android). Si el código no se deja leer, está el botón *Escribir ISBN*.
 3. **Foto portadilla**: abre la cámara del sistema. Al volver, la foto entra en la cola y puedes hacer la siguiente. Si el libro no tiene código de barras pero tiene un **ISBN impreso en la página de créditos**, fotografía esa página: el OCR lo encuentra y es lo más fiable.
 4. **Objeto**: foto y nombre libre.
 5. **Cola**: cada elemento muestra *pendiente*, *procesando*, **listo · revisar**, *guardando*, *guardado* o el error correspondiente. Toca uno «listo · revisar» para ver la foto, elegir entre los candidatos si hay varios, corregir y pulsar **OK**. **Reintentar con IA** manda la foto a Gemini. **Descartar** lo elimina. **Luego** lo deja en la cola.
@@ -195,10 +199,13 @@ Los cambios en las propiedades se aplican al momento, sin volver a implementar.
 7. **Sin conexión**: todo se queda en el móvil (IndexedDB) y se reenvía solo al volver la red. Volver a enviar nunca duplica filas.
 8. **Avanzado**:
    - enlace a la hoja;
-   - últimas 10 entradas y **Deshacer última**, que borra la fila y manda la foto a la papelera de Drive (solo entre las últimas 20 filas);
+   - últimas 10 entradas: **tócalas para revisarlas y corregirlas** (título, autores, caja, estado, destino, valor, notas…); se conservan la fecha, quién la añadió, la foto y el origen;
+   - **Deshacer última**, que borra la fila y manda la foto a la papelera de Drive (solo entre las últimas 20 filas);
    - cambiar caja o nombre, y tema claro u oscuro;
    - guardado automático de ISBN encontrados sin duplicado;
    - volver a configurar.
+
+Los elementos **guardados** de la cola también se pueden tocar para revisarlos y corregirlos en la hoja. Editar necesita conexión.
 
 El contador «N hoy» cuenta lo que esa persona ha guardado hoy desde ese móvil.
 

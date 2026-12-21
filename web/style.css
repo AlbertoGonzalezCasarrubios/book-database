@@ -269,11 +269,20 @@ dialog.fullscreen > * { max-width: 640px; margin: 0 auto; }
   box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.35);
   pointer-events: none;
 }
-.scanner-hint {
+.scanner-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+.scanner-top {
   position: absolute; left: 0; right: 0; top: calc(0.75rem + env(safe-area-inset-top));
-  margin: 0 1rem; padding: 0.6rem 0.8rem; border-radius: 10px;
+  margin: 0 1rem; display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+}
+.scanner-hint {
+  margin: 0; padding: 0.6rem 0.8rem; border-radius: 10px; width: 100%;
   background: rgba(0, 0, 0, 0.65); color: #fff; text-align: center;
 }
+.scan-mode {
+  min-height: 44px; padding: 0.3rem 1rem; border-radius: 999px;
+  background: rgba(0, 0, 0, 0.65); color: #fff; border: 2px solid #fff; font-weight: 700;
+}
+.scan-mode[aria-pressed="true"] { background: var(--accent); color: #2b2100; border-color: var(--accent); }
 .scanner-last { position: absolute; left: 1rem; right: 1rem; bottom: 6.5rem; margin: 0; padding: 0; list-style: none; color: #fff; }
 .scanner-last li { background: rgba(46, 125, 50, 0.85); padding: 0.4rem 0.7rem; border-radius: 8px; margin-top: 0.3rem; }
 .scanner-bar {
@@ -281,7 +290,10 @@ dialog.fullscreen > * { max-width: 640px; margin: 0 auto; }
   display: flex; gap: 0.5rem; padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
   background: rgba(0, 0, 0, 0.6);
 }
-.scanner-bar button { flex: 1; min-height: var(--tap); }
+.scanner-bar { flex-wrap: wrap; }
+.scanner-bar button { flex: 1 1 40%; min-height: var(--tap); }
+.photo-link { display: block; margin: 0.25rem 0 0.5rem; color: var(--primary); font-weight: 600; }
+.recent li .r-open { flex: 1; min-width: 0; text-align: left; border: none; background: none; padding: 0.25rem 0; min-height: 44px; }
 
 /* Avanzado */
 .adv > button, .adv > select { display: block; width: 100%; margin: 0.4rem 0; }
